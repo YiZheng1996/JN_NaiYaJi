@@ -10,7 +10,32 @@ namespace MainUI.Procedure.Test
             TxtTips("试验开始");
             var TaskState = cancellationToken.IsCancellationRequested;
             Task.Delay(1000).Wait();
-            Delay(90, 100, cancellationToken, () => OPCHelper.DIgrp[26].ToBool());
+
+            // 存储每秒采集的值
+            var collectedValues = new List<double>();
+            var lastRecordTime = DateTime.Now;
+            Delay(90, 100, cancellationToken,
+           () =>
+           {
+               // 检查是否到达下一秒
+               var currentTime = DateTime.Now;
+               if ((currentTime - lastRecordTime).TotalSeconds >= 1.0)
+               {
+                   // 获取当前值并存储
+                   double currentValue = Math.Round(OPCHelper.AIgrp[1].ToDouble(), 1);
+                   collectedValues.Add(currentValue);
+                   lastRecordTime = currentTime;
+
+                   Debug.WriteLine($"正在采集第{collectedValues.Count}秒数据: {currentValue:F1}");
+               }
+
+               return OPCHelper.DIgrp[26].ToBool();
+           });
+
+            // 获取60秒内的最大值
+            double maxValue = collectedValues.Count > 0 ? collectedValues.Max() :
+                Math.Round(OPCHelper.AIgrp[1].ToDouble(), 1);
+
             HoldTaskBLL bLL = new();
             var newtaskmodel = new NewTaskModel
             {
@@ -18,7 +43,7 @@ namespace MainUI.Procedure.Test
                 testTemperature = OPCHelper.Wsdgrp[0].ToString("f1"),
                 testHumidity = OPCHelper.Wsdgrp[1].ToString("f1"),
                 applyVoltage = OPCHelper.PUBgrp[0].ToString(),
-                testValue = OPCHelper.AIgrp[1].ToString("f1"), //TODO：暂时修改处传感器釆值 VD204,原是耐压机釆值 PUBgrp[65]VD750
+                testValue = maxValue.ToString(), //TODO：暂时修改处传感器釆值 VD204,原是耐压机釆值 PUBgrp[65]VD750
                 testProcessValues = VarHelper.testProcessValues,
                 remark = NewTask.remark,
                 operatePersonName = NewUsers.NewUserInfo.Username,
